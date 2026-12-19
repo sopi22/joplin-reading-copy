@@ -27,6 +27,25 @@ and keeps that copy up to date.
 - Can run by itself every day (for example at 9 pm) with one command that sets up
   Windows Task Scheduler for you, see [part D](#d-update-the-copy-every-day-by-itself-task-scheduler).
 
+## What it never does
+
+- It never changes or deletes anything in Joplin.
+- It never reads the text of notes outside the notebook you name. It only asks
+  Joplin for their titles and dates, to know which notebook they're in.
+- It only deletes files in the output folder that **it made itself** on an
+  earlier run. Anything else in that folder is left alone.
+- It never prints note text or Joplin's access key. It keeps a small record
+  of what it made in `%LOCALAPPDATA%\joplin-reading-copy`.
+
+## Limits
+
+- In PDFs, links between notes become "(see the note ...)", because PDFs in a
+  shared drive can't open each other. Use `-Format html` for clickable links.
+- If a note is renamed, other notes that link to it show the new name only
+  after they change too, or after a run with `-Force`.
+- Joplin's math and diagram blocks (KaTeX, Mermaid) are shown as plain text.
+- Windows only (it uses Edge to make the PDFs).
+
 ## Tech stack
 
 - PowerShell 7 (Windows)
@@ -207,25 +226,6 @@ Unregister-ScheduledTask -TaskName "Family notes copy (Joplin to Proton)"
 
 **After updating the tool** (new `git pull` or ZIP), you don't need to make the
 task again, as long as the folder stays the same.
-
-## What it never does
-
-- It never changes or deletes anything in Joplin.
-- It never reads the text of notes outside the notebook you name. It only asks
-  Joplin for their titles and dates, to know which notebook they're in.
-- It only deletes files in the output folder that **it made itself** on an
-  earlier run. Anything else in that folder is left alone.
-- It never prints note text or Joplin's access key. It keeps a small record
-  of what it made in `%LOCALAPPDATA%\joplin-reading-copy`.
-
-## Limits
-
-- In PDFs, links between notes become "(see the note ...)", because PDFs in a
-  shared drive can't open each other. Use `-Format html` for clickable links.
-- If a note is renamed, other notes that link to it show the new name only
-  after they change too, or after a run with `-Force`.
-- Joplin's math and diagram blocks (KaTeX, Mermaid) are shown as plain text.
-- Windows only (it uses Edge to make the PDFs).
 
 ## How I tested it
 
