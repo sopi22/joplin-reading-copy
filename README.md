@@ -210,6 +210,8 @@ Get-Content "$env:LOCALAPPDATA\joplin-reading-copy\last-run.txt"
 ```
 
 The last line should be `Exit code 0`. This file always shows the latest run.
+If it says `Exit code 3`, the tool stopped with an error, and the line above
+it says which one.
 
 **Change the time:** run the same line again with `-At 7am` (or any time) at the
 end, or open **Task Scheduler** → **Task Scheduler Library** →

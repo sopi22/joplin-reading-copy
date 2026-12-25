@@ -138,3 +138,43 @@ Describe 'Daily task scripts' {
         $output.Attributes.NamedArguments.ArgumentName | Should -Contain 'Mandatory'
     }
 }
+
+Describe 'schedule\run-daily.ps1 (run with a fake tool, Joplin is not used)' {
+    BeforeAll {
+        function Invoke-DailyRun([string]$FakeTool) {
+            # A copy of run-daily.ps1 next to a fake joplin-reading-copy.ps1, with
+            # its log in the test folder. Returns the exit code and the log lines.
+            $home_ = Join-Path $TestDrive ([guid]::NewGuid().ToString('N'))
+            New-Item -ItemType Directory -Path (Join-Path $home_ 'schedule'), (Join-Path $home_ 'appdata') | Out-Null
+            Copy-Item (Join-Path $PSScriptRoot '..\schedule\run-daily.ps1') (Join-Path $home_ 'schedule')
+            Set-Content -Path (Join-Path $home_ 'joplin-reading-copy.ps1') -Value $FakeTool
+            $old = $env:LOCALAPPDATA
+            $env:LOCALAPPDATA = Join-Path $home_ 'appdata'
+            try {
+                & pwsh -NoProfile -File (Join-Path $home_ 'schedule\run-daily.ps1') -Output (Join-Path $home_ 'out') | Out-Null
+                $code = $LASTEXITCODE
+            } finally { $env:LOCALAPPDATA = $old }
+            [pscustomobject]@{ Code = $code; Log = @(Get-Content (Join-Path $home_ 'appdata\joplin-reading-copy\last-run.txt')) }
+        }
+    }
+    It 'writes the error and exit code 3 when the tool stops with an error' {
+        $run = Invoke-DailyRun 'param($Notebook, $Output) throw "no answer from http://127.0.0.1:41184/notes?token=SECRET123&page=1"'
+        $run.Code | Should -Be 3
+        $run.Log[-1] | Should -BeLike 'Exit code 3 *'
+        $run.Log[-2] | Should -BeLike 'Stopped with an error: no answer from *'
+    }
+    It 'never writes the access key to the log' {
+        $run = Invoke-DailyRun 'param($Notebook, $Output) throw "no answer from http://127.0.0.1:41184/notes?token=SECRET123&page=1"'
+        ($run.Log -join "`n") | Should -Not -Match 'SECRET123'
+        ($run.Log -join "`n") | Should -Match 'token=\(hidden\)&page=1'
+    }
+    It 'keeps the exit code of the tool: <Code>' -ForEach @(@{ Code = 0 }, @{ Code = 1 }, @{ Code = 2 }) {
+        $run = Invoke-DailyRun "param(`$Notebook, `$Output) Write-Host 'ran'; exit $Code"
+        $run.Code | Should -Be $Code
+        $run.Log[-1] | Should -BeLike "Exit code $Code *"
+        $run.Log | Should -Contain 'ran'
+    }
+    It 'counts a run with no exit code as 0' {
+        (Invoke-DailyRun 'param($Notebook, $Output) Write-Host "ran"').Code | Should -Be 0
+    }
+}
