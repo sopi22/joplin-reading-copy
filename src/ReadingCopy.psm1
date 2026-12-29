@@ -87,8 +87,9 @@ function Convert-JoplinLinks {
     # Joplin links look like (:/<32 hex id>). This rewrites them:
     #  - pictures and attachments -> the copied file
     #  - links to notes that are shared -> "Title" (PDF) or a relative link (HTML)
-    #  - links to anything NOT shared -> plain text, so private note
-    #    titles and ids never leak into the reading copy.
+    #  - links to anything NOT shared -> "(link not shared)". The words of
+    #    such a link are usually the title of the private note, so they go
+    #    too: private note titles and ids never leak into the reading copy.
     param(
         [AllowEmptyString()][string]$Markdown,
         [hashtable]$NoteTargets = @{},     # id -> @{ Title; Path }  (Path relative to output root, '/' separators)
@@ -117,8 +118,15 @@ function Convert-JoplinLinks {
             return "$text *(see the note `"$($t.Title)`")*"
         }
         if ($isImage) { return '*(picture not shared)*' }
-        if ([string]::IsNullOrWhiteSpace($text)) { return '*(link not shared)*' }
-        return $text
+        return '*(link not shared)*'
+    })
+
+    # The same link written as HTML: <a href=":/id">words</a> to a note that is not shared
+    $md = [regex]::Replace($md, "(?is)<a\b[^>]*\bhref=([`"']):/($script:IdPattern)\1[^>]*>.*?</a>", {
+        param($m)
+        $id = $m.Groups[2].Value.ToLowerInvariant()
+        if ($ResourcePaths.ContainsKey($id) -or $NoteTargets.ContainsKey($id)) { return $m.Value }
+        return '<em>(link not shared)</em>'
     })
 
     # HTML inside notes: <img src=":/id"> and href=":/id"
