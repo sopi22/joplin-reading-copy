@@ -18,8 +18,8 @@ and keeps that copy up to date.
 - Each run updates the copy: changed notes get a new PDF, deleted notes are
   removed, unchanged files are left alone (so a sync app doesn't upload
   everything again).
-- Links to notes that aren't shared become plain text, so private note titles
-  never show up in the copy.
+- A link to a note that isn't shared becomes "(link not shared)", so private
+  note titles never show up in the copy.
 - Works with any synced folder: Proton Drive, OneDrive, Google Drive, Syncthing,
   a USB stick. This README uses Proton Drive because it's end-to-end encrypted
   and lets you share a folder as *Viewer* (read-only) for free.
@@ -231,7 +231,7 @@ task again, as long as the folder stays the same.
 
 ## How I tested it
 
-- 28 automatic tests with made-up notes (`tests/fixtures`), run on Windows in
+- 32 automatic tests with made-up notes (`tests/fixtures`), run on Windows in
   PowerShell 7. To run them yourself:
   ```powershell
   Install-Module Pester -Scope CurrentUser -MinimumVersion 5.5 -SkipPublisherCheck -Force
