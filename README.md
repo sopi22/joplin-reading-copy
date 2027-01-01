@@ -18,8 +18,8 @@ and keeps that copy up to date.
 - Each run updates the copy: changed notes get a new PDF, deleted notes are
   removed, unchanged files are left alone (so a sync app doesn't upload
   everything again).
-- Links to notes that aren't shared become plain text, so private note titles
-  never show up in the copy.
+- A link to a note that isn't shared becomes "(link not shared)", so private
+  note titles never show up in the copy.
 - Works with any synced folder: Proton Drive, OneDrive, Google Drive, Syncthing,
   a USB stick. This README uses Proton Drive because it's end-to-end encrypted
   and lets you share a folder as *Viewer* (read-only) for free.
@@ -53,7 +53,7 @@ and keeps that copy up to date.
   (the "Web Clipper service", only reachable from your own computer)
 - PowerShell 7's built-in `ConvertFrom-Markdown` to turn notes into HTML
 - Microsoft Edge in headless mode to print the HTML to PDF
-- [Pester](https://pester.dev) 5+ for tests, run on Windows by GitHub Actions
+- [Pester](https://pester.dev) 5+ for tests, run on Windows in PowerShell 7
 - No Docker: it needs the Joplin desktop app on your own Windows PC, so a
   container wouldn't help.
 
@@ -88,10 +88,10 @@ winget install Microsoft.PowerShell
 With git:
 
 ```powershell
-git clone https://github.com/sopi22/joplin-reading-copy.git D:\Tools\joplin-reading-copy
+git clone https://gitlab.com/sopi22/joplin-reading-copy.git D:\Tools\joplin-reading-copy
 ```
 
-Or without git: on GitHub click **Code** → **Download ZIP** and unzip it to
+Or without git: on GitLab click **Code**, then **zip** under "Download source code", and unzip it to
 `D:\Tools\joplin-reading-copy`. Then open PowerShell 7 (Start → type `pwsh`)
 and unblock the files, because Windows blocks scripts downloaded from the internet:
 
@@ -231,8 +231,8 @@ task again, as long as the folder stays the same.
 
 ## How I tested it
 
-- 22 automatic tests with made-up notes (`tests/fixtures`), run on every push
-  by GitHub Actions on Windows. To run them yourself in PowerShell 7:
+- 32 automatic tests with made-up notes (`tests/fixtures`), run on Windows in
+  PowerShell 7. To run them yourself:
   ```powershell
   Install-Module Pester -Scope CurrentUser -MinimumVersion 5.5 -SkipPublisherCheck -Force
   Invoke-Pester .\tests

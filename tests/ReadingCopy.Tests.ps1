@@ -65,11 +65,15 @@ Describe 'Convert-JoplinLinks' {
         $md = Convert-JoplinLinks -Markdown '[how to](:/a0000000000000000000000000000004)' -NoteTargets $targets -Mode html
         $md | Should -Be '[how to](Recipes%20Mum%20Gran/Adobo.pdf)'
     }
-    It 'never shows the id of a private note' {
+    It 'never shows the id or the link words of a private note' {
         $md = Convert-JoplinLinks -Markdown "see [my secret](:/$privateId) and ![x](:/$privateId) and :/$privateId" -NoteTargets $targets
         $md | Should -Not -Match $privateId
-        $md | Should -Match 'my secret'
-        $md | Should -Match 'picture not shared'
+        $md | Should -Not -Match 'my secret'
+        $md | Should -Be 'see *(link not shared)* and *(picture not shared)* and (link not shared)'
+    }
+    It 'hides the words of a private link written as HTML, and keeps a shared one' {
+        $md = Convert-JoplinLinks -Markdown "<a href=`":/$privateId`">My <b>diary</b></a> and <a href=`":/a0000000000000000000000000000004`">Adobo</a>" -NoteTargets $targets -Mode html
+        $md | Should -Be '<em>(link not shared)</em> and <a href="Recipes%20Mum%20Gran/Adobo.pdf">Adobo</a>'
     }
     It 'handles pictures written as HTML' {
         $md = Convert-JoplinLinks -Markdown "<img src=`":/$pic`" width=`"200`">" -ResourcePaths $res
@@ -176,5 +180,67 @@ Describe 'schedule\run-daily.ps1 (run with a fake tool, Joplin is not used)' {
     }
     It 'counts a run with no exit code as 0' {
         (Invoke-DailyRun 'param($Notebook, $Output) Write-Host "ran"').Code | Should -Be 0
+    }
+}
+
+Describe 'A run where Joplin fails for one note' {
+    BeforeAll {
+        $tool = Join-Path $PSScriptRoot '..\joplin-reading-copy.ps1'
+        $plan = New-ExportPlan -Folders $fixture.folders -Notes $fixture.notes -RootId $rootId
+        $out = Join-Path $TestDrive 'copy'
+        $appData = Join-Path $TestDrive 'appdata'
+        $failFor = Join-Path $TestDrive 'fail-for.txt'   # the id of the note whose calls fail
+
+        # A stand-in for Joplin on a free port. It answers from the fixture.
+        $probe = [Net.Sockets.TcpListener]::new([Net.IPAddress]::Loopback, 0); $probe.Start()
+        $port = $probe.LocalEndpoint.Port; $probe.Stop()
+        $joplin = Start-ThreadJob -ArgumentList $port, (Join-Path $PSScriptRoot 'fixtures\sample-notebook.json'), $failFor {
+            param($port, $fixturePath, $failFor)
+            $data = Get-Content $fixturePath -Raw | ConvertFrom-Json
+            $http = [Net.HttpListener]::new(); $http.Prefixes.Add("http://127.0.0.1:$port/"); $http.Start()
+            try {
+                while ($true) {
+                    $c = $http.GetContext(); $path = $c.Request.Url.AbsolutePath.Trim('/')
+                    $bad = if (Test-Path $failFor) { (Get-Content $failFor -Raw).Trim() } else { '' }
+                    $answer = if ($path -eq 'stop') { $null }
+                        elseif ($path -eq 'ping') { 'JoplinClipperServer' }
+                        elseif ($bad -and $path -like "notes/$bad*") { $c.Response.StatusCode = 500; 'no answer' }
+                        elseif ($path -eq 'folders') { @{ items = @($data.folders); has_more = $false } | ConvertTo-Json -Depth 5 }
+                        elseif ($path -eq 'notes') { @{ items = @($data.notes); has_more = $false } | ConvertTo-Json -Depth 5 }
+                        elseif ($path -like 'notes/*/resources') { '{"items":[],"has_more":false}' }
+                        else { '{"body":"text of the note"}' }
+                    $bytes = [Text.Encoding]::UTF8.GetBytes([string]$answer)
+                    $c.Response.OutputStream.Write($bytes, 0, $bytes.Length); $c.Response.Close()
+                    if ($path -eq 'stop') { break }
+                }
+            } finally { $http.Stop() }
+        }
+
+        function Invoke-Copy {
+            param([string]$FailingNote)
+            Set-Content $failFor $FailingNote
+            $old = $env:LOCALAPPDATA; $env:LOCALAPPDATA = $appData
+            try { & pwsh -NoProfile -File $tool -Notebook Family -Output $out -Format html -Token x -Port $port | Out-Null; $code = $LASTEXITCODE }
+            finally { $env:LOCALAPPDATA = $old }
+            $state = Get-Content (Get-ChildItem (Join-Path $appData 'joplin-reading-copy') -Filter 'state-*.json').FullName -Raw | ConvertFrom-Json -AsHashtable
+            [pscustomobject]@{ Code = $code; Notes = $state.Notes }
+        }
+        $first = Invoke-Copy ''
+    }
+    AfterAll {
+        try { Invoke-WebRequest "http://127.0.0.1:$port/stop" -TimeoutSec 5 | Out-Null } catch { }
+        $joplin | Remove-Job -Force
+    }
+    It 'makes a file for every note when Joplin answers' {
+        $first.Code | Should -Be 0
+        foreach ($p in $plan) { Join-Path $out $first.Notes[$p.Id].Path | Should -Exist }
+    }
+    It 'keeps the file and the record of the <Which> note when its call fails' -ForEach @(@{ Which = 'first'; Index = 0 }, @{ Which = 'last'; Index = -1 }) {
+        $note = $plan[$Index]
+        $run = Invoke-Copy $note.Id
+        $run.Code | Should -Be 1
+        Join-Path $out $first.Notes[$note.Id].Path | Should -Exist
+        $run.Notes[$note.Id].Title | Should -Be $note.Title
+        $run.Notes[$note.Id].Path | Should -Be $first.Notes[$note.Id].Path
     }
 }

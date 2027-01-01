@@ -91,6 +91,8 @@ $written = 0; $kept = 0; $problems = @(); $picCount = 0; $attCount = 0
 
 foreach ($p in $plan) {
     $rel = $noteTargets[$p.Id].Path
+    # Set before anything can fail: the catch below keeps this note's old copy with it.
+    $prev = if ($previous.ContainsKey($p.Id)) { $previous[$p.Id] } else { $null }
     try {
         $resources = @(Invoke-JoplinApi -Path "notes/$($p.Id)/resources" -Fields 'id,title,mime,file_extension,updated_time' -Token $tok -Port $Port -All)
         $resSig = ($resources | Sort-Object id | ForEach-Object { "$($_.id):$($_.updated_time)" }) -join ','
@@ -106,7 +108,6 @@ foreach ($p in $plan) {
             if ($Format -eq 'html' -or -not $isPicture) { $outAttach += "$AttachDir\$fileName" }
         }
 
-        $prev = if ($previous.ContainsKey($p.Id)) { $previous[$p.Id] } else { $null }
         $allThere = (Test-Path (Join-Path $Output $rel)) -and -not ($outAttach | Where-Object { -not (Test-Path (Join-Path $Output $_)) })
         $same = $prev -and -not $Force -and ([int64]$prev.UpdatedTime -eq $p.UpdatedTime) -and ($prev.ResSig -eq $resSig) -and ($prev.Path -eq $rel) -and $allThere
 
